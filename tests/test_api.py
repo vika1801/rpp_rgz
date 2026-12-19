@@ -15,12 +15,12 @@ def headers(role):
 
 @pytest.fixture
 def item():
-    payload = dict(
-        applicant_name="Заявитель",
-        product_name="Насос",
-        manufacturer=str(uuid4()),
-        batch_number="A-21",
-    )
+    payload = {
+    "applicant_name": "Заявитель",
+    "product_name": "Насос",
+    "manufacturer": str(uuid4()),
+    "batch_number": "A-21",
+    }
     response = client.post(BASE, json=payload, headers=headers("applicant"))
     assert response.status_code == 201, response.text
     return response.json()

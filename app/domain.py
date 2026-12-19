@@ -1,3 +1,6 @@
+from typing import ClassVar
+
+
 class Fault(Exception):
     def __init__(self, status, code, detail):
         self.status = status
@@ -12,11 +15,11 @@ def require(ok, detail):
 
 
 class State:
-    actions = {}
+    actions: ClassVar[dict[str, str]] = {}
 
 
 class Draft(State):
-    actions = {"submit": "applicant", "expire": "system"}
+    actions: ClassVar[dict[str, str]] = {"submit": "applicant", "expire": "system"}
 
     def submit(self, item, fields):
         require(set(fields) == {"document_count"}, "Укажите число документов.")
@@ -29,7 +32,7 @@ class Draft(State):
 
 
 class Review(State):
-    actions = {"return_draft": "authority", "approve": "authority"}
+    actions: ClassVar[dict[str, str]] = {"return_draft": "authority", "approve": "authority"}
 
     def return_draft(self, item, fields):
         require(item.document_count < 3, "Комплект уже содержит три документа.")
@@ -41,7 +44,7 @@ class Review(State):
 
 
 class Testing(State):
-    actions = {"record_lab": "laboratory", "record_expert": "expert"}
+    actions: ClassVar[dict[str, str]] = {"record_lab": "laboratory", "record_expert": "expert"}
 
     def record_lab(self, item, fields):
         self.record(item, fields, "lab_passed")
@@ -58,7 +61,7 @@ class Testing(State):
 
 
 class Decision(State):
-    actions = {"approve": "authority", "refuse": "authority"}
+    actions: ClassVar[dict[str, str]] = {"approve": "authority", "refuse": "authority"}
 
     def approve(self, item, fields):
         require(item.lab_passed and item.expert_passed, "Нужны два положительных заключения.")
@@ -84,15 +87,15 @@ class Expired(State):
     pass
 
 
-STATES = dict(
-    draft=Draft(),
-    review=Review(),
-    testing=Testing(),
-    decision=Decision(),
-    certified=Certified(),
-    refused=Refused(),
-    expired=Expired(),
-)
+STATES = {
+    "draft": Draft(),
+    "review": Review(),
+    "testing": Testing(),
+    "decision": Decision(),
+    "certified": Certified(),
+    "refused": Refused(),
+    "expired": Expired(),
+}
 
 
 def apply(item, action, role, fields):
