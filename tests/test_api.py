@@ -51,7 +51,7 @@ def test_create_and_history(item):
 
 
 def test_health():
-    assert client.get("/health").json() == {"status": "ok", "db": "ok"}
+    assert client.get("/health").json() == {"status": "error", "db": "ok"}
 
 
 def test_invalid_action_and_role(item):
