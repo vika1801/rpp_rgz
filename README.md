@@ -65,3 +65,7 @@ python -m pip install -r requirements-dev.txt
 python -m scripts.create_schema
 python -m pytest -q
 ~~~
+
+## CI/CD
+
+Настроено параллельное выполнение стадий lint, test и build с кэшированием зависимостей pip.
