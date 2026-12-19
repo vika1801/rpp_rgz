@@ -1,0 +1,45 @@
+@startuml
+left to right direction
+hide empty description
+skinparam shadowing false
+skinparam linetype polyline
+skinparam defaultFontName Arial
+skinparam ArrowFontSize 11
+skinparam ArrowColor #475A70
+skinparam stateBorderColor #77889B
+skinparam stateBackgroundColor #F6F7F9
+skinparam stateStartColor #1B252D
+skinparam stateEndColor #1B252D
+skinparam ranksep 38
+skinparam nodesep 38
+
+state "Ожидает документов\ndraft" as draft
+state "Комплект получен\nreview" as review
+state "Проверки начаты\ntesting" as testing
+state "Заключения получены\ndecision" as decision
+state "Закрыта по сроку\nexpired" as expired
+state "Сертификат выдан\ncertified" as certified
+state "В выдаче отказано\nrefused" as refused
+state E1 <<end>>
+state E2 <<end>>
+state E3 <<end>>
+
+[*] --> draft : create\n[заявка получена]
+draft --> review : submit\n[документов ≥ 1]
+draft <-- review : return_draft [документов < 3]
+draft -up-> expired : expire [истекли 5 суток]
+expired --> E1
+review --> testing : approve\n[документов ≥ 3]
+testing -up-> testing : record_lab [оба поля пусты]
+testing -down-> testing : record_expert [оба поля пусты]
+
+testing --> decision : record_lab\n[задан только expert_passed]
+testing --> decision : record_expert\n[задан только lab_passed]
+decision --> certified : approve\n[обе проверки пройдены]
+decision --> refused : refuse\n[есть отрицательный результат]
+certified --> E2
+refused --> E3
+@enduml
+
+
+
