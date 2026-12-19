@@ -12,8 +12,18 @@ from starlette.exceptions import HTTPException
 
 from app.db import Application, History, now, session
 from app.domain import STATES, Fault, apply
-from app.schemas import ApplicationOut, Changes, Entry, Error, Health, Label, NewApplication, Page
-from app.schemas import Role, Status
+from app.schemas import (
+    ApplicationOut,
+    Changes,
+    Entry,
+    Error,
+    Health,
+    Label,
+    NewApplication,
+    Page,
+    Role,
+    Status,
+)
 
 app = FastAPI(
     title="Сертификация продукции",

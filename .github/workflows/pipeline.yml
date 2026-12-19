@@ -1,0 +1,114 @@
+name: Certification CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install ruff
+      - run: ruff check .
+  test:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_HOST: localhost
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cert
+          POSTGRES_DB: cert
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U cert -d cert"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m scripts.create_schema
+      - run: pytest -q
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t certification:ci .
+  deploy:
+    if: github.event_name == 'push'
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install httpx==0.28.1
+      - run: docker compose up -d --build
+      - run: |
+          python - <<'PY'
+          import time
+          import httpx
+
+          with httpx.Client(base_url="http://localhost:8000", timeout=3) as client:
+              for attempt in range(30):
+                  try:
+                      response = client.get("/health")
+                      if response.status_code == 200:
+                          break
+                  except httpx.RequestError:
+                      pass
+                  time.sleep(2)
+              else:
+                  raise SystemExit("GET /health failed")
+
+              path = "/api/v1/certification-requests"
+              headers = {"X-Role": "applicant", "X-Actor": "Sopova"}
+              data = {
+                  "applicant_name": "ООО ЭлектроТехника",
+                  "product_name": "Электрический чайник",
+                  "manufacturer": "Завод бытовой техники",
+                  "batch_number": "ET-2026-001"
+              }
+              print("GET /health", response.status_code)
+              created = client.post(path, headers=headers, json=data)
+              assert created.status_code == 201, created.text
+              item = created.json()
+              assert item["status"] == "draft"
+              print("POST create", created.status_code, item["status"])
+              result = client.post(
+                  f"{path}/{item['id']}/actions/submit",
+                  headers=headers,
+                  json={"document_count": 3}
+              )
+              assert result.status_code == 200, result.text
+              assert result.json()["status"] == "review"
+              print("POST submit", result.status_code, result.json()["status"])
+          PY
+      - if: always()
+        run: docker compose down -v
+
