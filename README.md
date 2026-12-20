@@ -24,5 +24,3 @@ docker compose ps -a
 ```bash
 docker compose down
 ```
-python -m pytest -q
-~~~
